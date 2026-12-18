@@ -1,0 +1,51 @@
+import axios from 'axios';
+
+const api = axios.create({
+  baseURL: import.meta.env.VITE_API_URL || 'http://localhost:5000/api',
+  headers: {
+    'Content-Type': 'application/json',
+  },
+});
+
+// Attach JWT token to every request if logged in
+api.interceptors.request.use((config) => {
+  const token = localStorage.getItem('vj_admin_token');
+  if (token) {
+    config.headers.Authorization = `Bearer ${token}`;
+  }
+  return config;
+});
+
+// Auto-logout if token expires or is invalid
+api.interceptors.response.use(
+  (response) => response,
+  (error) => {
+    if (error.response?.status === 401 && window.location.pathname.startsWith('/admin')) {
+      localStorage.removeItem('vj_admin_token');
+      window.location.href = '/admin/login';
+    }
+    return Promise.reject(error);
+  }
+);
+
+// Auth
+export const loginAdmin = (credentials) => api.post('/auth/login', credentials);
+export const getAdminProfile = () => api.get('/auth/me');
+
+// Site Settings
+export const getSettings = () => api.get('/settings');
+export const updateSettings = (data) => api.put('/settings', data);
+
+// Portfolio
+export const getPortfolio = (params) => api.get('/portfolio', { params });
+export const createPortfolioItem = (data) => api.post('/portfolio', data);
+export const updatePortfolioItem = (id, data) => api.put(`/portfolio/${id}`, data);
+export const deletePortfolioItem = (id) => api.delete(`/portfolio/${id}`);
+
+// Contact Messages
+export const submitContactMessage = (data) => api.post('/contact', data);
+export const getContactMessages = () => api.get('/contact');
+export const markMessageRead = (id) => api.patch(`/contact/${id}/read`);
+export const deleteContactMessage = (id) => api.delete(`/contact/${id}`);
+
+export default api;
