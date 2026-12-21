@@ -15,21 +15,25 @@ const app = express();
 connectDB();
 
 // Middleware
-const rawOrigins =
-  process.env.CLIENT_ORIGIN?.trim() ||
-  process.env.CLIENT_URL?.trim() ||
-  'http://localhost:5173';
+const sanitizeOrigin = (origin) =>
+  origin
+    .replace(/[\[\]"']/g, '')
+    .trim()
+    .replace(/\/+$/, '');
 
-const allowedOrigins = rawOrigins
-  .split(',')
-  .map((origin) => origin.trim().replace(/\/+$/, ''))
+const envOrigins = [process.env.CLIENT_ORIGIN, process.env.CLIENT_URL]
+  .filter(Boolean)
+  .flatMap((value) => value.split(','))
+  .map(sanitizeOrigin)
   .filter(Boolean);
+
+const defaultOrigins = ['https://vj-visuals.vercel.app', 'http://localhost:5173'];
+const allowedOrigins = Array.from(new Set([...defaultOrigins, ...envOrigins]));
 
 const corsOptions = {
   origin: (origin, callback) => {
     if (!origin) return callback(null, true);
-    const normalizedOrigin = origin.trim().replace(/\/+$/, '');
-    if (allowedOrigins.includes(normalizedOrigin)) {
+    if (allowedOrigins.includes(sanitizeOrigin(origin))) {
       return callback(null, true);
     }
     return callback(null, false);
@@ -41,6 +45,7 @@ const corsOptions = {
 };
 
 app.use(cors(corsOptions));
+// Express 5 (path-to-regexp v8) throws on string '*', so use a regex for all paths
 app.options(/.*/, cors(corsOptions));
 app.use(express.json());
 app.use(express.urlencoded({ extended: true }));
