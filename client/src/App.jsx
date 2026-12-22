@@ -1,3 +1,7 @@
+import UserDashboard from './pages/user/UserDashboard';
+
+// Inside <Routes>:
+<Route path="/dashboard" element={<UserDashboard />} />
 import { useEffect, useState } from 'react';
 import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom';
 import Navbar from './components/Navbar';
