@@ -12,7 +12,6 @@ const api = axios.create({
   },
 });
 
-// Attach JWT token to every request if logged in
 api.interceptors.request.use((config) => {
   const token = localStorage.getItem('vj_admin_token');
   if (token) {
@@ -21,11 +20,12 @@ api.interceptors.request.use((config) => {
   return config;
 });
 
-// Auto-logout if token expires or is invalid
 api.interceptors.response.use(
   (response) => response,
   (error) => {
-    if (error.response?.status === 401 && window.location.pathname.startsWith('/admin')) {
+    const isAdminRoute = window.location.pathname.startsWith('/admin');
+    const isLoginRoute = window.location.pathname.startsWith('/admin/login');
+    if (error.response?.status === 401 && isAdminRoute && !isLoginRoute) {
       localStorage.removeItem('vj_admin_token');
       window.location.href = '/admin/login';
     }

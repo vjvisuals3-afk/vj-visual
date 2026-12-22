@@ -1,7 +1,39 @@
 const extractYouTubeId = (url = '') => {
-  const regex =
-    /(?:youtube\.com\/(?:watch\?v=|embed\/|shorts\/)|youtu\.be\/)([a-zA-Z0-9_-]{11})/;
-  const match = url.match(regex);
+  const input = String(url || '').trim();
+  if (!input) return null;
+
+  // Support pasting a raw 11-character video ID
+  if (/^[a-zA-Z0-9_-]{11}$/.test(input)) return input;
+
+  try {
+    const parsed = new URL(input.startsWith('http') ? input : `https://${input}`);
+    const host = parsed.hostname.replace(/^www\.|^m\./, '');
+
+    if (host === 'youtu.be') {
+      const id = parsed.pathname.split('/').filter(Boolean)[0];
+      return id && /^[a-zA-Z0-9_-]{11}$/.test(id) ? id : null;
+    }
+
+    if (host === 'youtube.com' || host === 'youtube-nocookie.com') {
+      const vParam = parsed.searchParams.get('v');
+      if (vParam && /^[a-zA-Z0-9_-]{11}$/.test(vParam)) return vParam;
+
+      const parts = parsed.pathname.split('/').filter(Boolean);
+      const markerIndex = parts.findIndex((p) =>
+        ['embed', 'shorts', 'live', 'v'].includes(p)
+      );
+      if (markerIndex !== -1 && parts[markerIndex + 1]) {
+        const id = parts[markerIndex + 1];
+        return /^[a-zA-Z0-9_-]{11}$/.test(id) ? id : null;
+      }
+    }
+  } catch {
+    // Fall back to regex if URL parsing fails
+  }
+
+  const match = input.match(
+    /(?:[?&]v=|youtu\.be\/|youtube\.com\/(?:embed|shorts|live|v)\/)([a-zA-Z0-9_-]{11})/
+  );
   return match ? match[1] : null;
 };
 

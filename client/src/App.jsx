@@ -19,11 +19,13 @@ import { getSettings } from './services/api';
 
 function AppContent({ settings, setSettings }) {
   const location = useLocation();
-  const isUserDashboard = location.pathname.startsWith('/dashboard');
+  const hidePublicChrome =
+    location.pathname.startsWith('/dashboard') ||
+    location.pathname.startsWith('/admin');
 
   return (
     <div style={{ display: 'flex', flexDirection: 'column', minHeight: '100vh' }}>
-      {!isUserDashboard && <Navbar siteName={settings.siteName} />}
+      {!hidePublicChrome && <Navbar siteName={settings.siteName} />}
       <main style={{ flex: 1 }}>
         <Routes>
           {/* Public Routes */}
@@ -53,8 +55,8 @@ function AppContent({ settings, setSettings }) {
           <Route path="*" element={<Navigate to="/" replace />} />
         </Routes>
       </main>
-      {!isUserDashboard && <Footer settings={settings} />}
-      {!isUserDashboard && <WhatsAppButton number={settings.whatsappNumber} />}
+      {!hidePublicChrome && <Footer settings={settings} />}
+      {!hidePublicChrome && <WhatsAppButton number={settings.whatsappNumber} />}
     </div>
   );
 }

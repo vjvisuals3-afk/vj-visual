@@ -10,7 +10,12 @@ const Portfolio = () => {
 
   useEffect(() => {
     getPortfolio()
-      .then((res) => setItems(res.data))
+      .then((res) => {
+        const list = Array.isArray(res.data)
+          ? res.data
+          : res.data?.data || res.data?.items || [];
+        setItems(list);
+      })
       .catch(() => {})
       .finally(() => setLoading(false));
   }, []);
@@ -51,9 +56,9 @@ const Portfolio = () => {
             </p>
           </div>
         ) : (
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(320px, 1fr))', gap: '1.5rem' }}>
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(min(100%, 320px), 1fr))', gap: '1.5rem' }}>
             {filtered.map((item) => (
-              <div key={item._id} className="card">
+              <div key={item._id || item.id} className="card">
                 {item.platform === 'instagram' ? (
                   <InstagramEmbed url={item.videoUrl} title={item.title} />
                 ) : (
