@@ -2,7 +2,7 @@ const jwt = require('jsonwebtoken');
 const Admin = require('../models/Admin');
 
 const generateToken = (id) => {
-  return jwt.sign({ id }, process.env.JWT_SECRET, {
+  return jwt.sign({ id, role: 'admin' }, process.env.JWT_SECRET, {
     expiresIn: process.env.JWT_EXPIRES_IN || '7d',
   });
 };
@@ -24,6 +24,7 @@ const loginAdmin = async (req, res, next) => {
       _id: admin._id,
       name: admin.name,
       email: admin.email,
+      role: 'admin',
       token: generateToken(admin._id),
     });
   } catch (error) {
@@ -36,6 +37,7 @@ const getMe = async (req, res) => {
     _id: req.admin._id,
     name: req.admin.name,
     email: req.admin.email,
+    role: 'admin',
   });
 };
 

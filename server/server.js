@@ -1,4 +1,5 @@
 require('dotenv').config();
+const path = require('path');
 const express = require('express');
 const cors = require('cors');
 const connectDB = require('./config/db');
@@ -8,6 +9,7 @@ const authRoutes = require('./routes/authRoutes');
 const contactRoutes = require('./routes/contactRoutes');
 const settingsRoutes = require('./routes/settingsRoutes');
 const portfolioRoutes = require('./routes/portfolioRoutes');
+const categoryRoutes = require('./routes/categoryRoutes');
 
 const app = express();
 
@@ -47,7 +49,17 @@ const corsOptions = {
 app.use(cors(corsOptions));
 app.use(express.json());
 app.use(express.urlencoded({ extended: true }));
-app.use('/api/user', require('./routes/userDashboardRoutes'));
+
+// Static serving for local uploaded images & videos
+app.use(
+  '/uploads',
+  (req, res, next) => {
+    res.setHeader('Cross-Origin-Resource-Policy', 'cross-origin');
+    next();
+  },
+  express.static(path.join(__dirname, 'uploads'))
+);
+
 // Health check
 app.get('/api/health', (req, res) => {
   res.json({ ok: true });
@@ -58,6 +70,7 @@ app.use('/api/auth', authRoutes);
 app.use('/api/contact', contactRoutes);
 app.use('/api/settings', settingsRoutes);
 app.use('/api/portfolio', portfolioRoutes);
+app.use('/api/categories', categoryRoutes);
 app.use('/api/user', require('./routes/userDashboardRoutes'));
 
 // Error handling
