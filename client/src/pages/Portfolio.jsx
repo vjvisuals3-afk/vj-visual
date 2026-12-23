@@ -1,87 +1,177 @@
 import { useEffect, useState } from 'react';
-import { getPortfolio } from '../services/api';
-import YouTubeEmbed from '../components/YouTubeEmbed';
-import InstagramEmbed from '../components/InstagramEmbed';
+import { getPortfolio, getCategories } from '../services/api';
+import VideoCard from '../components/VideoCard';
+import VideoModal from '../components/VideoModal';
+
+const MEDIA_FILTERS = [
+  { key: 'all', label: 'All Media' },
+  { key: 'video', label: 'Videos' },
+  { key: 'image', label: 'Images' },
+];
+
+const normalizeArray = (res) => {
+  if (Array.isArray(res?.data)) return res.data;
+  if (Array.isArray(res?.data?.data)) return res.data.data;
+  if (Array.isArray(res?.data?.items)) return res.data.items;
+  return [];
+};
 
 const Portfolio = () => {
   const [items, setItems] = useState([]);
-  const [category, setCategory] = useState('All');
+  const [categories, setCategories] = useState([]);
+  const [activeCategory, setActiveCategory] = useState('All');
+  const [mediaFilter, setMediaFilter] = useState('all');
   const [loading, setLoading] = useState(true);
+  const [activeMedia, setActiveMedia] = useState(null);
 
   useEffect(() => {
-    getPortfolio()
+    let active = true;
+    getCategories()
       .then((res) => {
-        const list = Array.isArray(res.data)
-          ? res.data
-          : res.data?.data || res.data?.items || [];
-        setItems(list);
+        if (!active) return;
+        setCategories(normalizeArray(res));
       })
-      .catch(() => {})
-      .finally(() => setLoading(false));
+      .catch(() => {
+        if (active) setCategories([]);
+      });
+    return () => {
+      active = false;
+    };
   }, []);
 
-  const categories = ['All', ...new Set(items.map((item) => item.category).filter(Boolean))];
-  const filtered = category === 'All' ? items : items.filter((item) => item.category === category);
+  useEffect(() => {
+    let active = true;
+    const params = {};
+    if (activeCategory !== 'All') params.category = activeCategory;
+    if (mediaFilter !== 'all') params.mediaType = mediaFilter;
+
+    getPortfolio(params)
+      .then((res) => {
+        if (!active) return;
+        setItems(normalizeArray(res));
+      })
+      .catch(() => {
+        if (active) setItems([]);
+      })
+      .finally(() => {
+        if (active) setLoading(false);
+      });
+
+    return () => {
+      active = false;
+    };
+  }, [activeCategory, mediaFilter]);
+
+  const handleCategoryChange = (value) => {
+    setLoading(true);
+    setActiveCategory(value);
+  };
+
+  const handleMediaFilterChange = (value) => {
+    setLoading(true);
+    setMediaFilter(value);
+  };
+
+  const categoryNames = categories.map((c) => c.name).filter(Boolean);
 
   return (
     <section className="section">
       <div className="container">
         <h1 className="section-title">Portfolio</h1>
         <p className="section-subtitle">
-          Explore our latest edits, reels, and commercial projects.
+          Explore our latest edits, shoots, reels, and commercial visuals.
         </p>
 
-        {/* Category Filter */}
-        {categories.length > 1 && (
-          <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.75rem', marginBottom: '2rem' }}>
-            {categories.map((cat) => (
+        {/* Dynamic Category Filters */}
+        <div
+          style={{
+            display: 'flex',
+            flexWrap: 'wrap',
+            alignItems: 'center',
+            justifyContent: 'space-between',
+            gap: '1rem',
+            marginBottom: '2rem',
+          }}
+        >
+          <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.6rem' }}>
+            <button
+              type="button"
+              onClick={() => handleCategoryChange('All')}
+              className={`btn ${activeCategory === 'All' ? 'btn-gold' : 'btn-outline'}`}
+              style={{ padding: '0.48rem 1.05rem', fontSize: '0.86rem' }}
+            >
+              All
+            </button>
+            {categoryNames.map((name) => (
               <button
-                key={cat}
-                onClick={() => setCategory(cat)}
-                className={`btn ${category === cat ? 'btn-gold' : 'btn-outline'}`}
-                style={{ padding: '0.5rem 1.1rem', fontSize: '0.88rem' }}
+                key={name}
+                type="button"
+                onClick={() => handleCategoryChange(name)}
+                className={`btn ${activeCategory === name ? 'btn-gold' : 'btn-outline'}`}
+                style={{ padding: '0.48rem 1.05rem', fontSize: '0.86rem' }}
               >
-                {cat}
+                {name}
               </button>
             ))}
           </div>
-        )}
+
+          <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.45rem' }}>
+            {MEDIA_FILTERS.map((opt) => (
+              <button
+                key={opt.key}
+                type="button"
+                onClick={() => handleMediaFilterChange(opt.key)}
+                className={`btn ${mediaFilter === opt.key ? 'btn-gold' : 'btn-outline'}`}
+                style={{ padding: '0.38rem 0.85rem', fontSize: '0.8rem' }}
+              >
+                {opt.label}
+              </button>
+            ))}
+          </div>
+        </div>
 
         {loading ? (
           <p style={{ color: 'var(--text-secondary)' }}>Loading portfolio...</p>
-        ) : filtered.length === 0 ? (
+        ) : items.length === 0 ? (
           <div className="card" style={{ textAlign: 'center', padding: '3rem' }}>
             <p style={{ color: 'var(--text-secondary)' }}>
-              No portfolio items published yet. Check back soon!
+              No portfolio items found for this filter yet.
             </p>
           </div>
         ) : (
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(min(100%, 320px), 1fr))', gap: '1.5rem' }}>
-            {filtered.map((item) => (
-              <div key={item._id || item.id} className="card">
-                {item.platform === 'instagram' ? (
-                  <InstagramEmbed url={item.videoUrl} title={item.title} />
-                ) : (
-                  <YouTubeEmbed url={item.videoUrl} title={item.title} />
-                )}
-                <div style={{ marginTop: '1rem' }}>
-                  {item.category && (
-                    <span style={{ fontSize: '0.8rem', color: 'var(--gold)', textTransform: 'uppercase', letterSpacing: '0.5px' }}>
-                      {item.category}
-                    </span>
-                  )}
-                  <h3 style={{ fontSize: '1.15rem', marginTop: '0.25rem' }}>{item.title}</h3>
-                  {item.description && (
-                    <p style={{ color: 'var(--text-secondary)', fontSize: '0.9rem', marginTop: '0.4rem' }}>
-                      {item.description}
-                    </p>
-                  )}
-                </div>
-              </div>
+          <div
+            style={{
+              display: 'grid',
+              gridTemplateColumns: 'repeat(auto-fill, minmax(min(100%, 320px), 1fr))',
+              gap: '1.5rem',
+            }}
+          >
+            {items.map((item) => (
+              <VideoCard
+                key={item._id || item.id}
+                title={item.title}
+                category={item.category}
+                description={item.description}
+                mediaType={item.mediaType}
+                storageType={item.storageType}
+                mediaUrl={item.mediaUrl}
+                videoUrl={item.videoUrl}
+                imageUrl={item.imageUrl}
+                thumbnailUrl={item.thumbnailUrl}
+                platform={item.platform}
+                featured={item.featured}
+                onWatch={setActiveMedia}
+              />
             ))}
           </div>
         )}
       </div>
+
+      <VideoModal
+        item={activeMedia}
+        isOpen={Boolean(activeMedia)}
+        onClose={() => setActiveMedia(null)}
+      />
     </section>
   );
 };

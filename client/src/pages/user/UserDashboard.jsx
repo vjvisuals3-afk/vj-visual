@@ -1,124 +1,229 @@
-import React from 'react';
-import { NavLink, useNavigate } from 'react-router-dom';
+import { useEffect, useState } from 'react';
+import { Link } from 'react-router-dom';
+import { Folder, UploadCloud, FileText, CheckCircle2, ArrowRight, Clock } from 'lucide-react';
+import UserLayout from '../../components/user/UserLayout';
+import VideoCard from '../../components/VideoCard';
+import VideoModal from '../../components/VideoModal';
 import {
-  Home,
-  Folder,
-  UploadCloud,
-  Scissors,
-  FileText,
-  User,
-  LogOut,
-  Search,
-  Bell,
-  Play,
-} from 'lucide-react';
-import '../../styles/userDashboard.css';
+  getPortfolio,
+  getUserDashboard,
+  markUserNotificationsRead,
+} from '../../services/api';
 
-const navItems = [
-  { to: '/dashboard', label: 'Dashboard', icon: Home, end: true },
-  { to: '/dashboard/projects', label: 'My Projects', icon: Folder },
-  { to: '/dashboard/upload', label: 'Upload Media', icon: UploadCloud },
-  { to: '/dashboard/services', label: 'Editing Services', icon: Scissors },
-  { to: '/dashboard/requests', label: 'My Requests', icon: FileText },
-  { to: '/dashboard/profile', label: 'Profile', icon: User },
-];
+const readStoredUser = () => {
+  try {
+    const raw = localStorage.getItem('user');
+    return raw ? JSON.parse(raw) : null;
+  } catch {
+    return null;
+  }
+};
 
-export default function UserLayout({
-  user,
-  unreadCount = 0,
-  searchQuery = '',
-  onSearchChange,
-  onClearNotifications,
-  children,
-}) {
-  const navigate = useNavigate();
+export default function UserDashboard() {
+  const [user] = useState(readStoredUser);
+  const [searchQuery, setSearchQuery] = useState('');
+  const [stats, setStats] = useState({ projects: 0, uploads: 0, requests: 0, completed: 0 });
+  const [recentProjects, setRecentProjects] = useState([]);
+  const [recentActivity, setRecentActivity] = useState([]);
+  const [unreadCount, setUnreadCount] = useState(0);
+  const [loading, setLoading] = useState(true);
+  const [activeMedia, setActiveMedia] = useState(null);
 
-  const handleLogout = () => {
-    localStorage.removeItem('token');
-    localStorage.removeItem('user');
-    navigate('/login');
+  useEffect(() => {
+    let active = true;
+    const customerToken = localStorage.getItem('token');
+
+    const loadDashboard = async () => {
+      setLoading(true);
+      try {
+        if (customerToken) {
+          const res = await getUserDashboard(searchQuery.trim());
+          if (!active) return;
+          const data = res.data || {};
+          setStats(data.stats || { projects: 0, uploads: 0, requests: 0, completed: 0 });
+          setRecentProjects(Array.isArray(data.recentProjects) ? data.recentProjects : []);
+          setRecentActivity(Array.isArray(data.recentActivity) ? data.recentActivity : []);
+          setUnreadCount(Number(data.unreadNotifications || 0));
+          return;
+        }
+      } catch {
+        // Fall through to public portfolio preview if user dashboard API is unavailable
+      }
+
+      try {
+        const res = await getPortfolio();
+        if (!active) return;
+        const list = Array.isArray(res.data)
+          ? res.data
+          : res.data?.data || res.data?.items || [];
+        const q = searchQuery.trim().toLowerCase();
+        const filtered = q
+          ? list.filter(
+              (item) =>
+                (item.title || '').toLowerCase().includes(q) ||
+                (item.category || '').toLowerCase().includes(q)
+            )
+          : list;
+        setRecentProjects(filtered.slice(0, 6));
+      } catch {
+        if (active) setRecentProjects([]);
+      } finally {
+        if (active) setLoading(false);
+      }
+    };
+
+    loadDashboard().finally(() => {
+      if (active) setLoading(false);
+    });
+
+    return () => {
+      active = false;
+    };
+  }, [searchQuery]);
+
+  const handleClearNotifications = async () => {
+    if (!unreadCount) return;
+    try {
+      await markUserNotificationsRead();
+      setUnreadCount(0);
+    } catch {
+      // Keep current unread count if request fails
+    }
   };
 
   return (
-    <div className="vj-shell">
-      <aside className="vj-sidebar">
-        <div className="vj-brand">
-          <div style={{ color: '#E5B94C', fontWeight: 800, fontSize: 28, display: 'inline-flex', alignItems: 'center', gap: 4 }}>
-            VJ <Play size={22} fill="#E5B94C" />
-          </div>
-          <h2>VJ VISUALS</h2>
-          <p>Edit • Create • Inspire</p>
+    <UserLayout
+      user={user}
+      unreadCount={unreadCount}
+      searchQuery={searchQuery}
+      onSearchChange={setSearchQuery}
+      onClearNotifications={handleClearNotifications}
+    >
+      <section className="vj-hero">
+        <div>
+          <h1>Welcome back{user?.name ? `, ${user.name}` : ''}</h1>
+          <p>Review your recent edits, watch deliverables, or start a new project request.</p>
+          <Link to="/contact" className="vj-btn-gold">
+            Book a New Edit <ArrowRight size={16} />
+          </Link>
         </div>
+      </section>
 
-        <nav className="vj-nav">
-          {navItems.map(({ to, label, icon: Icon, end }) => (
-            <NavLink
-              key={to}
-              to={to}
-              end={end}
-              className={({ isActive }) => `vj-nav-item ${isActive ? 'active' : ''}`}
-            >
-              <Icon size={18} />
-              <span>{label}</span>
-            </NavLink>
-          ))}
-          <button type="button" onClick={handleLogout} className="vj-nav-item">
-            <LogOut size={18} />
-            <span>Logout</span>
-          </button>
-        </nav>
-
-        <div className="vj-sidebar-cta">
-          <h4>Turn Your Ideas into Stunning Visuals</h4>
-          <a href="/#contact" className="vj-btn-gold" style={{ width: '100%', justifyContent: 'center' }}>
-            Contact Us →
-          </a>
-        </div>
-      </aside>
-
-      <div className="vj-main">
-        <header className="vj-topbar">
-          <div className="vj-search">
-            <Search size={16} color="#9A9AA2" />
-            <input
-              type="text"
-              placeholder="Search projects, media, or requests..."
-              value={searchQuery}
-              onChange={(e) => onSearchChange?.(e.target.value)}
-            />
-          </div>
-
-          <div className="vj-topbar-right">
-            <button type="button" className="vj-bell" onClick={onClearNotifications} title="Notifications">
-              <Bell size={20} />
-              {unreadCount > 0 && <span className="vj-badge">{unreadCount}</span>}
-            </button>
-
-            <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-              <div
-                style={{
-                  width: 36,
-                  height: 36,
-                  borderRadius: '50%',
-                  background: '#262629',
-                  display: 'grid',
-                  placeItems: 'center',
-                  color: '#E5B94C',
-                  fontWeight: 700,
-                }}
-              >
-                {(user?.name || 'U')[0].toUpperCase()}
-              </div>
-              <div>
-                <div style={{ fontSize: 14, fontWeight: 600 }}>{user?.name || 'Client'}</div>
-                <div style={{ fontSize: 11, color: '#9A9AA2' }}>{user?.role || 'User'}</div>
-              </div>
+      <section className="vj-stats-grid">
+        <div className="vj-stat-card">
+          <div className="vj-stat-left">
+            <Folder size={22} color="#D4AF37" />
+            <div>
+              <div className="vj-stat-num">{stats.projects || recentProjects.length}</div>
+              <div className="vj-stat-label">Projects</div>
             </div>
           </div>
-        </header>
+        </div>
 
-        <main className="vj-content">{children}</main>
-      </div>
-    </div>
+        <div className="vj-stat-card">
+          <div className="vj-stat-left">
+            <UploadCloud size={22} color="#D4AF37" />
+            <div>
+              <div className="vj-stat-num">{stats.uploads}</div>
+              <div className="vj-stat-label">Uploads</div>
+            </div>
+          </div>
+        </div>
+
+        <div className="vj-stat-card">
+          <div className="vj-stat-left">
+            <FileText size={22} color="#D4AF37" />
+            <div>
+              <div className="vj-stat-num">{stats.requests}</div>
+              <div className="vj-stat-label">Requests</div>
+            </div>
+          </div>
+        </div>
+
+        <div className="vj-stat-card">
+          <div className="vj-stat-left">
+            <CheckCircle2 size={22} color="#D4AF37" />
+            <div>
+              <div className="vj-stat-num">{stats.completed}</div>
+              <div className="vj-stat-label">Completed</div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <section className="vj-card">
+        <div className="vj-card-header">
+          <h2 className="vj-card-title">My Recent Projects</h2>
+          <Link to="/portfolio" className="vj-link-gold">
+            View All <ArrowRight size={14} />
+          </Link>
+        </div>
+
+        {loading ? (
+          <p style={{ color: 'var(--text-muted)', fontSize: '0.9rem' }}>Loading projects...</p>
+        ) : recentProjects.length === 0 ? (
+          <p style={{ color: 'var(--text-muted)', fontSize: '0.9rem' }}>
+            No projects found yet.
+          </p>
+        ) : (
+          <div
+            style={{
+              display: 'grid',
+              gridTemplateColumns: 'repeat(auto-fill, minmax(min(100%, 260px), 1fr))',
+              gap: '1.15rem',
+            }}
+          >
+            {recentProjects.map((project) => (
+              <VideoCard
+                key={project._id || project.id}
+                title={project.title}
+                category={project.category}
+                mediaType={project.mediaType}
+                storageType={project.storageType}
+                mediaUrl={project.mediaUrl}
+                videoUrl={project.videoUrl}
+                imageUrl={project.imageUrl}
+                thumbnailUrl={project.thumbnailUrl}
+                platform={project.platform}
+                featured={project.featured}
+                compact
+                onWatch={setActiveMedia}
+              />
+            ))}
+          </div>
+        )}
+      </section>
+
+      {recentActivity.length > 0 && (
+        <section className="vj-card">
+          <div className="vj-card-header">
+            <h2 className="vj-card-title">Recent Activity</h2>
+          </div>
+          <div className="vj-activity-list">
+            {recentActivity.map((entry) => (
+              <div key={entry._id || entry.id} className="vj-activity-item">
+                <div className="vj-activity-icon">
+                  <Clock size={15} />
+                </div>
+                <div>
+                  <div style={{ fontSize: '0.9rem' }}>{entry.title}</div>
+                  {entry.createdAt && (
+                    <div style={{ fontSize: '0.78rem', color: 'var(--text-muted)' }}>
+                      {new Date(entry.createdAt).toLocaleDateString()}
+                    </div>
+                  )}
+                </div>
+              </div>
+            ))}
+          </div>
+        </section>
+      )}
+
+      <VideoModal
+        item={activeMedia}
+        isOpen={Boolean(activeMedia)}
+        onClose={() => setActiveMedia(null)}
+      />
+    </UserLayout>
   );
 }

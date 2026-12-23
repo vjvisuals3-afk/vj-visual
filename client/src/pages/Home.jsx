@@ -3,16 +3,22 @@ import { Link } from 'react-router-dom';
 import { Film, Sparkles, Video, ArrowRight } from 'lucide-react';
 import Hero from '../components/Hero';
 import ServiceCard from '../components/ServiceCard';
-import YouTubeEmbed from '../components/YouTubeEmbed';
-import InstagramEmbed from '../components/InstagramEmbed';
+import VideoCard from '../components/VideoCard';
+import VideoModal from '../components/VideoModal';
 import { getPortfolio } from '../services/api';
 
 const Home = ({ settings = {} }) => {
   const [featured, setFeatured] = useState([]);
+  const [activeMedia, setActiveMedia] = useState(null);
 
   useEffect(() => {
     getPortfolio({ featured: true })
-      .then((res) => setFeatured(res.data.slice(0, 3)))
+      .then((res) => {
+        const list = Array.isArray(res.data)
+          ? res.data
+          : res.data?.data || res.data?.items || [];
+        setFeatured(list.slice(0, 3));
+      })
       .catch(() => {});
   }, []);
 
@@ -80,19 +86,23 @@ const Home = ({ settings = {} }) => {
               </Link>
             </div>
 
-            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(300px, 1fr))', gap: '1.5rem' }}>
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 300px), 1fr))', gap: '1.5rem' }}>
               {featured.map((item) => (
-                <div key={item._id} className="card">
-                  {item.platform === 'instagram' ? (
-                    <InstagramEmbed url={item.videoUrl} title={item.title} />
-                  ) : (
-                    <YouTubeEmbed url={item.videoUrl} title={item.title} />
-                  )}
-                  <h3 style={{ marginTop: '1rem', fontSize: '1.1rem' }}>{item.title}</h3>
-                  {item.category && (
-                    <span style={{ fontSize: '0.85rem', color: 'var(--gold)' }}>{item.category}</span>
-                  )}
-                </div>
+                <VideoCard
+                  key={item._id || item.id}
+                  title={item.title}
+                  category={item.category}
+                  description={item.description}
+                  mediaType={item.mediaType}
+                  storageType={item.storageType}
+                  mediaUrl={item.mediaUrl}
+                  videoUrl={item.videoUrl}
+                  imageUrl={item.imageUrl}
+                  thumbnailUrl={item.thumbnailUrl}
+                  platform={item.platform}
+                  featured={item.featured}
+                  onWatch={setActiveMedia}
+                />
               ))}
             </div>
           </div>
@@ -119,6 +129,12 @@ const Home = ({ settings = {} }) => {
           </Link>
         </div>
       </section>
+
+      <VideoModal
+        item={activeMedia}
+        isOpen={Boolean(activeMedia)}
+        onClose={() => setActiveMedia(null)}
+      />
     </div>
   );
 };

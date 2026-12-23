@@ -1,13 +1,13 @@
 :root {
-  --bg-main: #0b0b0c;
-  --bg-sidebar: #111113;
-  --bg-card: #161618;
-  --bg-card-hover: #1d1d20;
-  --border-subtle: #262629;
-  --gold: #e5b94c;
-  --gold-hover: #f2c95e;
+  --bg-main: #0b0b0d;
+  --bg-sidebar: #111114;
+  --bg-card: #16161a;
+  --bg-card-hover: #1d1d22;
+  --border-subtle: rgba(255, 255, 255, 0.08);
+  --gold: #d4af37;
+  --gold-hover: #e2bf4e;
   --text-primary: #f5f5f7;
-  --text-muted: #9a9aa2;
+  --text-muted: #9ca3af;
 }
 
 .vj-shell {

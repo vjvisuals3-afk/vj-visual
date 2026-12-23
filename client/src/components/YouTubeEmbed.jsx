@@ -1,4 +1,7 @@
-const extractYouTubeId = (url = '') => {
+import { useState } from 'react';
+import { Play } from 'lucide-react';
+
+export const extractYouTubeId = (url = '') => {
   const input = String(url || '').trim();
   if (!input) return null;
 
@@ -37,10 +40,59 @@ const extractYouTubeId = (url = '') => {
   return match ? match[1] : null;
 };
 
-const YouTubeEmbed = ({ url, title = 'YouTube Video' }) => {
+export const getYouTubeThumbnail = (url = '', quality = 'hqdefault') => {
   const videoId = extractYouTubeId(url);
+  if (!videoId) return '';
+  return `https://img.youtube.com/vi/${videoId}/${quality}.jpg`;
+};
 
-  if (!videoId) {
+export const getYouTubeEmbedUrl = (url = '', { autoplay = false } = {}) => {
+  const videoId = extractYouTubeId(url);
+  if (!videoId) return null;
+  const params = new URLSearchParams({ rel: '0' });
+  if (autoplay) params.set('autoplay', '1');
+  return `https://www.youtube.com/embed/${videoId}?${params.toString()}`;
+};
+
+export const isDirectVideoUrl = (url = '') => {
+  const cleaned = String(url || '').trim().split('?')[0].split('#')[0];
+  return /\.(mp4|webm|ogg|mov|m4v)$/i.test(cleaned);
+};
+
+export const isImageUrl = (url = '') => {
+  const cleaned = String(url || '').trim().split('?')[0].split('#')[0];
+  return /\.(jpg|jpeg|png|webp|gif|avif|svg)$/i.test(cleaned);
+};
+
+export const isInstagramUrl = (url = '') => /instagram\.com/i.test(String(url || ''));
+
+export const resolveMediaKind = ({ url = '', imageUrl = '', platform = '' } = {}) => {
+  const mediaUrl = String(url || '').trim();
+  const normalizedPlatform = String(platform || '').toLowerCase();
+
+  if (extractYouTubeId(mediaUrl)) return 'youtube';
+  if (isDirectVideoUrl(mediaUrl)) return 'video';
+  if (normalizedPlatform === 'instagram' || isInstagramUrl(mediaUrl)) return 'external';
+  if (isImageUrl(mediaUrl) || (!mediaUrl && imageUrl)) return 'image';
+  if (mediaUrl) return 'external';
+  return 'image';
+};
+
+const YouTubeEmbed = ({
+  url,
+  title = 'YouTube Video',
+  autoplay = false,
+  previewOnly = false,
+  onPlay,
+}) => {
+  const [activated, setActivated] = useState(autoplay);
+  const [thumbFailed, setThumbFailed] = useState(false);
+
+  const videoId = extractYouTubeId(url);
+  const embedUrl = getYouTubeEmbedUrl(url, { autoplay: activated || autoplay });
+  const thumbnailUrl = getYouTubeThumbnail(url, 'hqdefault');
+
+  if (!videoId || !embedUrl) {
     return (
       <div
         style={{
@@ -49,10 +101,42 @@ const YouTubeEmbed = ({ url, title = 'YouTube Video' }) => {
           backgroundColor: 'var(--bg-secondary)',
           borderRadius: 'var(--radius)',
           color: 'var(--text-secondary)',
+          fontSize: '0.9rem',
         }}
       >
         Invalid YouTube URL
       </div>
+    );
+  }
+
+  if (previewOnly || !activated) {
+    return (
+      <button
+        type="button"
+        className="vj-video-thumb"
+        style={{ borderRadius: 'var(--radius)' }}
+        onClick={() => (onPlay ? onPlay() : setActivated(true))}
+        aria-label={`Watch ${title}`}
+      >
+        {!thumbFailed && thumbnailUrl ? (
+          <img
+            src={thumbnailUrl}
+            alt={title}
+            loading="lazy"
+            onError={() => setThumbFailed(true)}
+          />
+        ) : (
+          <div className="vj-video-placeholder">
+            <Play size={22} />
+            <span>Preview</span>
+          </div>
+        )}
+        <span className="vj-video-scrim">
+          <span className="vj-play-badge">
+            <Play size={20} fill="currentColor" style={{ marginLeft: '2px' }} />
+          </span>
+        </span>
+      </button>
     );
   }
 
@@ -68,7 +152,7 @@ const YouTubeEmbed = ({ url, title = 'YouTube Video' }) => {
       }}
     >
       <iframe
-        src={`https://www.youtube.com/embed/${videoId}`}
+        src={embedUrl}
         title={title}
         allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
         allowFullScreen
